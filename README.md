@@ -54,7 +54,8 @@ Server listens on **port 5561**. Navigate to `http://localhost:5561/u-board/auth
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:data/u-board.db` | SQLite database path |
+| `DATABASE_URL` | `sqlite:data/u-board.db` | SQLite database path (used when running the binary directly) |
+| `DB_URL` | `/app/data/u-board.db` | SQLite file path (Docker only — `docker-entrypoint.sh` derives `DATABASE_URL` from this) |
 
 ## Database Migrations
 
@@ -64,6 +65,25 @@ Current pre-first-deploy schema work updates the initial migration directly. Aft
 DATABASE_URL="sqlite:data/u-board.db" dbmate new {migration_name}
 DATABASE_URL="sqlite:data/u-board.db" dbmate up
 DATABASE_URL="sqlite:data/u-board.db" dbmate dump   # keeps db/schema.sql in sync
+```
+
+## Docker
+
+```sh
+# Build and start
+docker compose up --build -d
+
+# Check health
+curl -s http://localhost:5561/u-board/healthcheck
+```
+
+`docker-compose.yaml` builds the `execute` stage of `Dockerfile`, exposes port `5561`, and persists the SQLite file in the `db` named volume. Migrations run automatically on every container start via `docker-entrypoint.sh` (`dbmate --migrations-dir /app/migrations --no-dump-schema up`), before the server starts.
+
+To rebuild the base dependencies image (only needed when `Dockerfile.deps` changes):
+
+```sh
+# Triggers deps.yaml workflow; or build locally:
+docker build -f Dockerfile.deps -t ghcr.io/gcca/u-board-deps:latest .
 ```
 
 ## Architecture Overview

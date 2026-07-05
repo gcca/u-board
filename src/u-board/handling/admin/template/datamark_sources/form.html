@@ -31,9 +31,9 @@
           <span class="label-text">Tipo</span>
         </div>
         <select id="source-kind" name="kind" class="select select-bordered w-full" required data-initial="{{kind}}">
-          <option value="storage">Storage</option>
-          <option value="github">GH Release</option>
-          <option value="drive">Drive</option>
+          <option value="0">Storage</option>
+          <option value="1">GH Release</option>
+          <option value="2">Drive</option>
         </select>
       </div>
 
@@ -81,8 +81,8 @@
         if (initial) sel.value = initial;
         function update() {
           var v = sel.value;
-          gh.style.display = v === 'github' ? '' : 'none';
-          dr.style.display = v === 'drive' ? '' : 'none';
+          gh.style.display = v === '1' ? '' : 'none';
+          dr.style.display = v === '2' ? '' : 'none';
         }
         sel.addEventListener('change', update);
         update();

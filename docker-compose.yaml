@@ -2,11 +2,14 @@ services:
   u-board:
     build:
       context: .
+      dockerfile: Dockerfile
+      target: execute
     image: u-board:latest
+    environment:
+      TZ: UTC
+      DB_URL: /app/data/u-board.db
     ports:
       - "5561:5561"
-    environment:
-      DATABASE_URL: sqlite:/app/data/u-board.db
     volumes:
       - db:/app/data
     restart: unless-stopped

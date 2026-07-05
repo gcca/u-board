@@ -22,12 +22,13 @@ pub fn roleLabel(role: Role) []const u8 {
     };
 }
 
-pub fn datamarkSourceKindFromString(kind: []const u8) ?DatamarkSourceKind {
-    return std.meta.stringToEnum(DatamarkSourceKind, kind);
-}
-
-pub fn datamarkSourceKindValue(kind: DatamarkSourceKind) []const u8 {
-    return @tagName(kind);
+pub fn datamarkSourceKindFromInt(value: i64) ?DatamarkSourceKind {
+    return switch (value) {
+        0 => .storage,
+        1 => .github,
+        2 => .drive,
+        else => null,
+    };
 }
 
 pub fn datamarkSourceKindLabel(kind: DatamarkSourceKind) []const u8 {

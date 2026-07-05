@@ -5,7 +5,8 @@ primary_region = 'ord'
   image = 'ghcr.io/gcca/u-board:latest'
 
 [env]
-  DATABASE_URL = 'sqlite:/app/data/u-board.db'
+  TZ = 'UTC'
+  DB_URL = '/app/data/u-board.db'
 
 [[mounts]]
   source = 'u_board_data'

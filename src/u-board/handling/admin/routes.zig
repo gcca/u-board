@@ -565,7 +565,7 @@ const DatamarkSourceForm = struct {
     submit_label: []const u8,
     original_name: []const u8,
     name: []const u8,
-    kind: []const u8,
+    kind: uboard.utils.DatamarkSourceKind,
     description: []const u8,
     gh_org: []const u8,
     gh_repo: []const u8,
@@ -602,6 +602,11 @@ fn datamarkSourcesForm(r: zap.Request, s: uboard.core.http.Scope) !void {
     try renderDatamarkSourceForm(r, newDatamarkSourceForm(null));
 }
 
+fn parseSourceKind(raw: []const u8) ?uboard.utils.DatamarkSourceKind {
+    const value = std.fmt.parseInt(i64, raw, 10) catch return null;
+    return uboard.utils.datamarkSourceKindFromInt(value);
+}
+
 fn datamarkSourcesSave(r: zap.Request, s: uboard.core.http.Scope) !void {
     if (r.methodAsEnum() != .POST) return methodNotAllowed(r);
 
@@ -627,25 +632,27 @@ fn datamarkSourcesSave(r: zap.Request, s: uboard.core.http.Scope) !void {
     const gh_asset = std.mem.trim(u8, raw_gh_asset, " \t\r\n");
     const drive_fpath = std.mem.trim(u8, raw_drive_fpath, " \t\r\n");
 
+    const parsed_kind = parseSourceKind(kind);
+    const echo_kind = parsed_kind orelse .storage;
+
     if (name.len == 0) {
-        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El nombre es obligatorio."));
+        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, echo_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El nombre es obligatorio."));
         return;
     }
-    const source_kind = uboard.utils.datamarkSourceKindFromString(kind) orelse {
-        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El tipo debe ser almacenamiento, github o drive."));
+    const source_kind = parsed_kind orelse {
+        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, echo_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El tipo debe ser almacenamiento, github o drive."));
         return;
     };
-    const kind_value = uboard.utils.datamarkSourceKindValue(source_kind);
     if (source_kind == .github and (gh_org.len == 0 or gh_repo.len == 0 or gh_release.len == 0 or gh_asset.len == 0)) {
-        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "Todos los campos de GitHub son obligatorios."));
+        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, source_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "Todos los campos de GitHub son obligatorios."));
         return;
     }
     if (source_kind == .drive and drive_fpath.len == 0) {
-        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "La ruta del archivo de Drive es obligatoria."));
+        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, source_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "La ruta del archivo de Drive es obligatoria."));
         return;
     }
 
-    const form = sourceFormFromValues(original_name, name, kind_value, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, null);
+    const form = sourceFormFromValues(original_name, name, source_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, null);
 
     if (original_name.len == 0) {
         insertDatamarkSource(s.db, name, source_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath) catch |err| {
@@ -772,7 +779,7 @@ fn loadDatamarkSourceForm(s: uboard.core.http.Scope, name: []const u8) !?Datamar
         .submit_label = "Guardar",
         .original_name = try s.arena.allocator().dupe(u8, columnText(stmt, 0)),
         .name = try s.arena.allocator().dupe(u8, columnText(stmt, 0)),
-        .kind = uboard.utils.datamarkSourceKindValue(kind),
+        .kind = kind,
         .description = try s.arena.allocator().dupe(u8, columnText(stmt, 2)),
         .gh_org = try s.arena.allocator().dupe(u8, columnText(stmt, 3)),
         .gh_repo = try s.arena.allocator().dupe(u8, columnText(stmt, 4)),
@@ -790,7 +797,7 @@ fn newDatamarkSourceForm(message: ?[]const u8) DatamarkSourceForm {
         .submit_label = "Crear",
         .original_name = "",
         .name = "",
-        .kind = uboard.utils.datamarkSourceKindValue(.github),
+        .kind = .github,
         .description = "",
         .gh_org = "",
         .gh_repo = "",
@@ -805,7 +812,7 @@ fn newDatamarkSourceForm(message: ?[]const u8) DatamarkSourceForm {
 fn sourceFormFromValues(
     original_name: []const u8,
     name: []const u8,
-    kind: []const u8,
+    kind: uboard.utils.DatamarkSourceKind,
     description: []const u8,
     gh_org: []const u8,
     gh_repo: []const u8,
