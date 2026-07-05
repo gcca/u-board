@@ -27,5 +27,6 @@ pub const handling = struct {
     };
     pub const analist = struct {
         pub const routes = @import("u-board/handling/analist/routes.zig");
+        pub const datamark_sources = @import("u-board/handling/analist/datamark_sources.zig");
     };
 };

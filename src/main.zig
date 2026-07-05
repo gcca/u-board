@@ -23,7 +23,7 @@ pub fn main() !void {
 
     try router.handle_func_unbound("/", indexHandler);
     try router.handle_func_unbound("/u-board", indexHandler);
-    try router.handle_func_unbound("/healthcheck", healthHandler);
+    try router.handle_func_unbound("/u-board/healthcheck", healthHandler);
 
     try uboard.handling.auth.routes.register(&router, &context);
     try uboard.handling.main.routes.register(&router, &context);

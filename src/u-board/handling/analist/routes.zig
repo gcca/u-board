@@ -6,6 +6,8 @@ const uboard = @import("u-board");
 const indexTemplate = @embedFile("template/index.html");
 const dashboardTemplate = @embedFile("template/dashboard.html");
 const rawFilesTemplate = @embedFile("template/rawfiles.html");
+const datamarkSourcesListTemplate = @embedFile("template/datamark_sources/list.html");
+const datamarkSourcesTableTemplate = @embedFile("template/datamark_sources/table.html");
 
 fn AnalistRoute(comptime handler: anytype) type {
     return uboard.shortcuts.RoleRoute(.analist, handler);
@@ -15,6 +17,8 @@ pub fn register(r: *zap.Router, c: *uboard.core.context.Context) !void {
     try AnalistRoute(analistGet).register(r, "/u-board/analist", c);
     try AnalistRoute(dashboardGet).register(r, "/u-board/analist/dashboard", c);
     try AnalistRoute(rawFilesGet).register(r, "/u-board/analist/rawfiles", c);
+    try AnalistRoute(datamarkSourcesListGet).register(r, "/u-board/analist/datamark-sources/list", c);
+    try AnalistRoute(datamarkSourcesTableGet).register(r, "/u-board/analist/datamark-sources/table", c);
 }
 
 fn analistGet(r: zap.Request, s: uboard.core.http.Scope) !void {
@@ -83,4 +87,26 @@ fn dashboardGet(r: zap.Request, s: uboard.core.http.Scope) !void {
 
 fn rawFilesGet(r: zap.Request, _: uboard.core.http.Scope) !void {
     try uboard.shortcuts.renderWith(r, rawFilesTemplate, .{});
+}
+
+fn datamarkSourcesListGet(r: zap.Request, s: uboard.core.http.Scope) !void {
+    const sources = try uboard.handling.analist.datamark_sources.listSources(s.arena.allocator(), s.db);
+
+    try uboard.shortcuts.renderWith(r, datamarkSourcesListTemplate, .{
+        .sources = sources,
+        .has_sources = sources.len > 0,
+    });
+}
+
+fn datamarkSourcesTableGet(r: zap.Request, s: uboard.core.http.Scope) !void {
+    r.parseQuery();
+
+    const name = try r.getParamStr(s.arena.allocator(), "name") orelse {
+        r.setStatus(.bad_request);
+        try r.sendBody("falta name");
+        return;
+    };
+
+    const table = try uboard.handling.analist.datamark_sources.loadTable(s.arena.allocator(), s.db, name);
+    try uboard.shortcuts.renderWith(r, datamarkSourcesTableTemplate, table);
 }

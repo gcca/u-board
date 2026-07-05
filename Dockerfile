@@ -49,6 +49,6 @@ ENV TZ=UTC \
 EXPOSE 5561
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl -fs http://127.0.0.1:5561/healthcheck >/dev/null || exit 1
+    CMD curl -fs http://127.0.0.1:5561/u-board/healthcheck >/dev/null || exit 1
 
 ENTRYPOINT ["u-board-entrypoint"]
