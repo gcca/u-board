@@ -98,7 +98,7 @@ Roles are stored as `INTEGER` in SQLite and typed as `uboard.utils.Role`:
 | 0 | `.root` | `/u-board/root` | root |
 | 1 | `.admin` | `/u-board/admin` | administrador |
 | 2 | `.staff` | — | staff |
-| 3 | `.user` | `/u-board/user` | usuario |
+| 3 | `.analist` | `/u-board/analist` | analista |
 
 After sign-in, `/u-board/main` reads the session role and redirects to the matching prefix.
 

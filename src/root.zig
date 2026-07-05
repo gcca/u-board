@@ -25,7 +25,7 @@ pub const handling = struct {
     pub const main = struct {
         pub const routes = @import("u-board/handling/main/routes.zig");
     };
-    pub const user = struct {
-        pub const routes = @import("u-board/handling/user/routes.zig");
+    pub const analist = struct {
+        pub const routes = @import("u-board/handling/analist/routes.zig");
     };
 };

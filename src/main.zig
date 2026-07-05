@@ -29,7 +29,7 @@ pub fn main() !void {
     try uboard.handling.main.routes.register(&router, &context);
     try uboard.handling.admin.routes.register(&router, &context);
     try uboard.handling.root.routes.register(&router, &context);
-    try uboard.handling.user.routes.register(&router, &context);
+    try uboard.handling.analist.routes.register(&router, &context);
 
     var listener = zap.HttpListener.init(.{
         .interface = "0.0.0.0",

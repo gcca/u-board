@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Renamed the role-3 route group from `user` to `analist`; its dashboard now lives under `/u-board/analist`.
+
 ## [2026-06-20]
 
 ### Added
@@ -50,7 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2026-06-14]
 
 ### Added
-- Additional daisyUI theme options (wireframe, cmyk, autumn, business, acid, lemonade, caramellatte, abyss, silk, etc.) to the theme switcher in admin, root, and user dashboard sidebars.
+- Additional daisyUI theme options (wireframe, cmyk, autumn, business, acid, lemonade, caramellatte, abyss, silk, etc.) to the theme switcher in admin, root, and analist dashboard sidebars.
 
 ### Changed
 - Architecture consistency pass:
@@ -68,13 +71,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Authentication**:
     - Username/password sign-in with Argon2 hashing.
     - "Sign in with Office 365" using Azure AD device code flow (polling UI + `/validate` endpoint).
-  - **Authorization & Roles** (`Role` enum: root=0, admin=1, staff=2, user=3):
+  - **Authorization & Roles** (`Role` enum: root=0, admin=1, staff=2, analist=3):
     - Middleware decorators: `LogInRequired`, `RoleRequired`.
     - Role-specific route groups and redirects (`/u-board/main`).
   - **Dashboards and features**:
     - Admin: dashboard stats, users list (htmx), (foundational UI).
     - Root: dashboard, all users list, lakehouse (datalake) schema browser (list + table details).
-    - User: dashboard stats, raw files view (static pipeline listing).
+    - Analist: dashboard stats, raw files view (static pipeline listing).
   - **Technical foundation**:
     - Middleware orchestrator + per-request `ArenaAllocator` + scoped SQLite connections (`core/http.zig`, `Scope`).
     - Mustache templates + daisyUI (cupcake) + htmx v2 + Tailwind.

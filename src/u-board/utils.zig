@@ -4,7 +4,7 @@ pub const Role = enum(i64) {
     root = 0,
     admin = 1,
     staff = 2,
-    user = 3,
+    analist = 3,
 };
 
 pub fn roleLabel(role: Role) []const u8 {
@@ -12,7 +12,7 @@ pub fn roleLabel(role: Role) []const u8 {
         .root => "root",
         .admin => "administrador",
         .staff => "staff",
-        .user => "usuario",
+        .analist => "analista",
     };
 }
 

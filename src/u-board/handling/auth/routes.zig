@@ -332,7 +332,7 @@ fn appValidatePost(r: zap.Request, scope: uboard.core.http.Scope) !void {
             return;
         };
 
-        const insert_sql = "INSERT INTO auth_user (username, password, role) VALUES (?, ?, 3)";
+        const insert_sql = "INSERT INTO auth_user (username, password, role) VALUES (?, ?, ?)";
         var ins_stmt: ?*dbc.sqlite3_stmt = null;
         if (dbc.sqlite3_prepare_v2(scope.db, insert_sql, -1, &ins_stmt, null) != dbc.SQLITE_OK) {
             try r.sendBody("{\"status\":\"error\",\"message\":\"Error de base de datos\"}");
@@ -341,7 +341,8 @@ fn appValidatePost(r: zap.Request, scope: uboard.core.http.Scope) !void {
         defer _ = dbc.sqlite3_finalize(ins_stmt.?);
 
         if (dbc.sqlite3_bind_text(ins_stmt.?, 1, username.ptr, @intCast(username.len), null) != dbc.SQLITE_OK or
-            dbc.sqlite3_bind_blob(ins_stmt.?, 2, &stored, securing.StoredPasswordLen, null) != dbc.SQLITE_OK)
+            dbc.sqlite3_bind_blob(ins_stmt.?, 2, &stored, securing.StoredPasswordLen, null) != dbc.SQLITE_OK or
+            dbc.sqlite3_bind_int64(ins_stmt.?, 3, @intFromEnum(uboard.utils.Role.analist)) != dbc.SQLITE_OK)
         {
             try r.sendBody("{\"status\":\"error\",\"message\":\"Error de base de datos\"}");
             return;

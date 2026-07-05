@@ -121,7 +121,7 @@ fn usersList(r: zap.Request, s: uboard.core.http.Scope) !void {
     const sql =
         \\SELECT username, role, created_at, updated_at
         \\FROM auth_user
-        \\WHERE role IN (2, 3)
+        \\WHERE role IN (?, ?)
         \\ORDER BY created_at DESC
     ;
 
@@ -131,6 +131,13 @@ fn usersList(r: zap.Request, s: uboard.core.http.Scope) !void {
         return error.DatabaseError;
     }
     defer _ = dbc.sqlite3_finalize(stmt.?);
+
+    if (dbc.sqlite3_bind_int64(stmt.?, 1, @intFromEnum(uboard.utils.Role.staff)) != dbc.SQLITE_OK or
+        dbc.sqlite3_bind_int64(stmt.?, 2, @intFromEnum(uboard.utils.Role.analist)) != dbc.SQLITE_OK)
+    {
+        std.debug.print("failed to bind role filters\n", .{});
+        return error.DatabaseError;
+    }
 
     const alloc = s.arena.allocator();
     var users: std.ArrayList(User) = .{};

@@ -7,17 +7,17 @@ const indexTemplate = @embedFile("template/index.html");
 const dashboardTemplate = @embedFile("template/dashboard.html");
 const rawFilesTemplate = @embedFile("template/rawfiles.html");
 
-fn UserRoute(comptime handler: anytype) type {
-    return uboard.shortcuts.RoleRoute(.user, handler);
+fn AnalistRoute(comptime handler: anytype) type {
+    return uboard.shortcuts.RoleRoute(.analist, handler);
 }
 
 pub fn register(r: *zap.Router, c: *uboard.core.context.Context) !void {
-    try UserRoute(userGet).register(r, "/u-board/user", c);
-    try UserRoute(dashboardGet).register(r, "/u-board/user/dashboard", c);
-    try UserRoute(rawFilesGet).register(r, "/u-board/user/rawfiles", c);
+    try AnalistRoute(analistGet).register(r, "/u-board/analist", c);
+    try AnalistRoute(dashboardGet).register(r, "/u-board/analist/dashboard", c);
+    try AnalistRoute(rawFilesGet).register(r, "/u-board/analist/rawfiles", c);
 }
 
-fn userGet(r: zap.Request, s: uboard.core.http.Scope) !void {
+fn analistGet(r: zap.Request, s: uboard.core.http.Scope) !void {
     const session_key = uboard.helpers.keyOfSession(s.arena.allocator(), r);
     const info = uboard.helpers.infoForSession(s.arena.allocator(), s.db, session_key);
 
