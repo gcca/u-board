@@ -7,9 +7,10 @@ pub const Role = enum(i64) {
     analist = 3,
 };
 
-pub const DatamarkSourceKind = enum {
-    github,
-    drive,
+pub const DatamarkSourceKind = enum(i64) {
+    storage = 0,
+    github = 1,
+    drive = 2,
 };
 
 pub fn roleLabel(role: Role) []const u8 {
@@ -31,6 +32,7 @@ pub fn datamarkSourceKindValue(kind: DatamarkSourceKind) []const u8 {
 
 pub fn datamarkSourceKindLabel(kind: DatamarkSourceKind) []const u8 {
     return switch (kind) {
+        .storage => "storage",
         .github => "github",
         .drive => "drive",
     };

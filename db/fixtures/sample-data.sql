@@ -9,9 +9,9 @@ INSERT INTO auth_user (username, password, role) VALUES
   ('richard.aiken', X'ACD0880A56253B4DFB6C2A2338EA6A56DC1E8454458561BC86B37F41BAEDDED56911D3A45D3D248957E9868EE16E7222', 3);
 
 INSERT INTO datamark_source (kind, name, description) VALUES
-  ('github', 'comercial', 'Comercial DuckDB schema — ventas, flujos, renta, captación'),
-  ('drive',  'operaciones', 'Operaciones — mantenimiento, incidencias, proveedores'),
-  ('drive',  'rrhh', 'Recursos Humanos — personal, asistencia, nómina');
+  (1, 'comercial', 'Comercial DuckDB schema — ventas, flujos, renta, captación'),
+  (2, 'operaciones', 'Operaciones — mantenimiento, incidencias, proveedores'),
+  (2, 'rrhh', 'Recursos Humanos — personal, asistencia, nómina');
 
 INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES
   ('comercial', 'plaza', 'data-comercial', 'latest', 'comercial.parquet');

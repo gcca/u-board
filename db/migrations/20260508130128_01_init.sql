@@ -26,7 +26,7 @@ CREATE TABLE auth_app_provider (
 
 CREATE TABLE datamark_source (
   name TEXT PRIMARY KEY NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('github', 'drive')),
+  kind INTEGER NOT NULL CHECK (kind IN (0, 1, 2)),
   description TEXT NOT NULL DEFAULT ''
 );
 

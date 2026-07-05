@@ -632,7 +632,7 @@ fn datamarkSourcesSave(r: zap.Request, s: uboard.core.http.Scope) !void {
         return;
     }
     const source_kind = uboard.utils.datamarkSourceKindFromString(kind) orelse {
-        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El tipo debe ser github o drive."));
+        try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El tipo debe ser almacenamiento, github o drive."));
         return;
     };
     const kind_value = uboard.utils.datamarkSourceKindValue(source_kind);
@@ -718,7 +718,7 @@ fn renderDatamarkSourcesList(
         if (rc != sqlite.SQLITE_ROW) return error.DatabaseError;
 
         const name = try alloc.dupe(u8, columnText(stmt, 0));
-        const kind = uboard.utils.datamarkSourceKindFromString(columnText(stmt, 1)) orelse return error.DatabaseError;
+        const kind: uboard.utils.DatamarkSourceKind = @enumFromInt(sqlite.sqlite3_column_int64(stmt, 1));
         const description = try alloc.dupe(u8, columnText(stmt, 2));
         const url_name = try queryComponentEncode(alloc, name);
 
@@ -765,12 +765,14 @@ fn loadDatamarkSourceForm(s: uboard.core.http.Scope, name: []const u8) !?Datamar
     if (rc == sqlite.SQLITE_DONE) return null;
     if (rc != sqlite.SQLITE_ROW) return error.DatabaseError;
 
+    const kind: uboard.utils.DatamarkSourceKind = @enumFromInt(sqlite.sqlite3_column_int64(stmt, 1));
+
     return .{
         .title = "Editar fuente Datamark",
         .submit_label = "Guardar",
         .original_name = try s.arena.allocator().dupe(u8, columnText(stmt, 0)),
         .name = try s.arena.allocator().dupe(u8, columnText(stmt, 0)),
-        .kind = try s.arena.allocator().dupe(u8, columnText(stmt, 1)),
+        .kind = uboard.utils.datamarkSourceKindValue(kind),
         .description = try s.arena.allocator().dupe(u8, columnText(stmt, 2)),
         .gh_org = try s.arena.allocator().dupe(u8, columnText(stmt, 3)),
         .gh_repo = try s.arena.allocator().dupe(u8, columnText(stmt, 4)),
@@ -858,32 +860,35 @@ fn insertDatamarkSource(
     gh_asset: []const u8,
     drive_fpath: []const u8,
 ) !void {
-    const kind_value = uboard.utils.datamarkSourceKindValue(kind);
     const base_sql = "INSERT INTO datamark_source (name, kind, description) VALUES (?, ?, ?)";
     const base_stmt = try prepareStatement(db, base_sql);
     defer _ = sqlite.sqlite3_finalize(base_stmt);
     try bindText(base_stmt, 1, name);
-    try bindText(base_stmt, 2, kind_value);
+    try bindInt64(base_stmt, 2, @intFromEnum(kind));
     try bindText(base_stmt, 3, description);
     try stepDone(db, base_stmt);
 
-    if (kind == .github) {
-        const gh_sql = "INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
-        const gh_stmt = try prepareStatement(db, gh_sql);
-        defer _ = sqlite.sqlite3_finalize(gh_stmt);
-        try bindText(gh_stmt, 1, name);
-        try bindText(gh_stmt, 2, gh_org);
-        try bindText(gh_stmt, 3, gh_repo);
-        try bindText(gh_stmt, 4, gh_release);
-        try bindText(gh_stmt, 5, gh_asset);
-        try stepDone(db, gh_stmt);
-    } else {
-        const dr_sql = "INSERT INTO datamark_source_drive (source_name, fpath) VALUES (?, ?)";
-        const dr_stmt = try prepareStatement(db, dr_sql);
-        defer _ = sqlite.sqlite3_finalize(dr_stmt);
-        try bindText(dr_stmt, 1, name);
-        try bindText(dr_stmt, 2, drive_fpath);
-        try stepDone(db, dr_stmt);
+    switch (kind) {
+        .storage => {},
+        .github => {
+            const gh_sql = "INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
+            const gh_stmt = try prepareStatement(db, gh_sql);
+            defer _ = sqlite.sqlite3_finalize(gh_stmt);
+            try bindText(gh_stmt, 1, name);
+            try bindText(gh_stmt, 2, gh_org);
+            try bindText(gh_stmt, 3, gh_repo);
+            try bindText(gh_stmt, 4, gh_release);
+            try bindText(gh_stmt, 5, gh_asset);
+            try stepDone(db, gh_stmt);
+        },
+        .drive => {
+            const dr_sql = "INSERT INTO datamark_source_drive (source_name, fpath) VALUES (?, ?)";
+            const dr_stmt = try prepareStatement(db, dr_sql);
+            defer _ = sqlite.sqlite3_finalize(dr_stmt);
+            try bindText(dr_stmt, 1, name);
+            try bindText(dr_stmt, 2, drive_fpath);
+            try stepDone(db, dr_stmt);
+        },
     }
 }
 
@@ -901,12 +906,11 @@ fn updateDatamarkSource(
 ) !void {
     if (!try datamarkSourceExists(db, original_name)) return error.NotFound;
 
-    const kind_value = uboard.utils.datamarkSourceKindValue(kind);
     const update_sql = "UPDATE datamark_source SET name = ?, kind = ?, description = ? WHERE name = ?";
     const update_stmt = try prepareStatement(db, update_sql);
     defer _ = sqlite.sqlite3_finalize(update_stmt);
     try bindText(update_stmt, 1, name);
-    try bindText(update_stmt, 2, kind_value);
+    try bindInt64(update_stmt, 2, @intFromEnum(kind));
     try bindText(update_stmt, 3, description);
     try bindText(update_stmt, 4, original_name);
     try stepDone(db, update_stmt);
@@ -924,23 +928,27 @@ fn updateDatamarkSource(
     try bindText(del_dr_stmt, 1, name);
     try stepDone(db, del_dr_stmt);
 
-    if (kind == .github) {
-        const gh_sql = "INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
-        const gh_stmt = try prepareStatement(db, gh_sql);
-        defer _ = sqlite.sqlite3_finalize(gh_stmt);
-        try bindText(gh_stmt, 1, name);
-        try bindText(gh_stmt, 2, gh_org);
-        try bindText(gh_stmt, 3, gh_repo);
-        try bindText(gh_stmt, 4, gh_release);
-        try bindText(gh_stmt, 5, gh_asset);
-        try stepDone(db, gh_stmt);
-    } else {
-        const dr_sql = "INSERT INTO datamark_source_drive (source_name, fpath) VALUES (?, ?)";
-        const dr_stmt = try prepareStatement(db, dr_sql);
-        defer _ = sqlite.sqlite3_finalize(dr_stmt);
-        try bindText(dr_stmt, 1, name);
-        try bindText(dr_stmt, 2, drive_fpath);
-        try stepDone(db, dr_stmt);
+    switch (kind) {
+        .storage => {},
+        .github => {
+            const gh_sql = "INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
+            const gh_stmt = try prepareStatement(db, gh_sql);
+            defer _ = sqlite.sqlite3_finalize(gh_stmt);
+            try bindText(gh_stmt, 1, name);
+            try bindText(gh_stmt, 2, gh_org);
+            try bindText(gh_stmt, 3, gh_repo);
+            try bindText(gh_stmt, 4, gh_release);
+            try bindText(gh_stmt, 5, gh_asset);
+            try stepDone(db, gh_stmt);
+        },
+        .drive => {
+            const dr_sql = "INSERT INTO datamark_source_drive (source_name, fpath) VALUES (?, ?)";
+            const dr_stmt = try prepareStatement(db, dr_sql);
+            defer _ = sqlite.sqlite3_finalize(dr_stmt);
+            try bindText(dr_stmt, 1, name);
+            try bindText(dr_stmt, 2, drive_fpath);
+            try stepDone(db, dr_stmt);
+        },
     }
 }
 
