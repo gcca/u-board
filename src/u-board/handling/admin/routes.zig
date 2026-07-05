@@ -187,7 +187,6 @@ const DatamarkView = struct {
 };
 
 const DatamarkSourceOption = struct {
-    id: []const u8, // decimal string of integer id, used as form option value
     name: []const u8,
     selected: bool,
 };
@@ -198,7 +197,7 @@ const DatamarkViewForm = struct {
     original_name: []const u8,
     name: []const u8,
     query: []const u8,
-    source_id: []const u8, // decimal string of current source_id for form value
+    source_name: []const u8,
     sources: []const DatamarkSourceOption,
     has_error: bool,
     error_message: []const u8,
@@ -227,7 +226,7 @@ fn datamarkViewsForm(r: zap.Request, s: uboard.core.http.Scope) !void {
         return;
     }
 
-    const sources = try loadSourceOptions(s.db, s.arena.allocator(), 0);
+    const sources = try loadSourceOptions(s.db, s.arena.allocator(), "");
     try renderDatamarkViewForm(r, newDatamarkViewForm(sources, null));
 }
 
@@ -240,42 +239,41 @@ fn datamarkViewsSave(r: zap.Request, s: uboard.core.http.Scope) !void {
     const original_name = try r.getParamStr(s.arena.allocator(), "original_name") orelse "";
     const raw_name = try r.getParamStr(s.arena.allocator(), "name") orelse "";
     const raw_query = try r.getParamStr(s.arena.allocator(), "query") orelse "";
-    const raw_source_id = try r.getParamStr(s.arena.allocator(), "source_id") orelse "";
+    const raw_source_name = try r.getParamStr(s.arena.allocator(), "source_name") orelse "";
 
     const name = std.mem.trim(u8, raw_name, " \t\r\n");
     const query = std.mem.trim(u8, raw_query, " \t\r\n");
-    const source_id = std.mem.trim(u8, raw_source_id, " \t\r\n");
+    const source_name = std.mem.trim(u8, raw_source_name, " \t\r\n");
 
-    const source_id_int: i64 = if (source_id.len > 0)
-        std.fmt.parseInt(i64, source_id, 10) catch 0
-    else
-        0;
-
-    const sources = try loadSourceOptions(s.db, s.arena.allocator(), source_id_int);
+    const sources = try loadSourceOptions(s.db, s.arena.allocator(), source_name);
 
     if (name.len == 0) {
-        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_id, "El nombre es obligatorio."));
+        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_name, "El nombre es obligatorio."));
         return;
     }
     if (query.len == 0) {
-        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_id, "La consulta es obligatoria."));
+        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_name, "La consulta es obligatoria."));
         return;
     }
-    if (source_id_int == 0) {
-        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_id, "La fuente es obligatoria."));
+    if (source_name.len == 0) {
+        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_name, "La fuente es obligatoria."));
+        return;
+    }
+    if (!try datamarkSourceExists(s.db, source_name)) {
+        try renderDatamarkViewForm(r, datamarkViewFormFromValues(sources, original_name, name, query, source_name, "La fuente no existe."));
         return;
     }
 
-    const form = datamarkViewFormFromValues(sources, original_name, name, query, source_id, null);
+    const form = datamarkViewFormFromValues(sources, original_name, name, query, source_name, null);
 
     if (original_name.len == 0) {
-        insertDatamarkView(s.db, name, query, source_id_int) catch |err| {
+        insertDatamarkView(s.db, name, query, source_name) catch |err| {
             const message = if (err == error.Constraint) "Ya existe una vista Datamark con ese nombre." else "No se pudo guardar la vista Datamark.";
             try renderDatamarkViewForm(r, datamarkViewFormWithError(form, message));
             return;
         };
     } else {
-        updateDatamarkView(s.db, original_name, name, query, source_id_int) catch |err| {
+        updateDatamarkView(s.db, original_name, name, query, source_name) catch |err| {
             const message = switch (err) {
                 error.Constraint => "Ya existe una vista Datamark con ese nombre.",
                 error.NotFound => "Vista Datamark no encontrada.",
@@ -323,7 +321,7 @@ fn renderDatamarkViewsList(
     const sql =
         \\SELECT dv.name, ds.name, dv.query, dv.create_at
         \\FROM datamark_view dv
-        \\JOIN datamark_source ds ON ds.id = dv.source_id
+        \\JOIN datamark_source ds ON ds.name = dv.source_name
         \\ORDER BY dv.create_at DESC, dv.name ASC
     ;
 
@@ -371,7 +369,7 @@ fn renderDatamarkViewForm(r: zap.Request, data: DatamarkViewForm) !void {
 
 fn loadDatamarkViewForm(s: uboard.core.http.Scope, name: []const u8) !?DatamarkViewForm {
     const sql =
-        \\SELECT name, query, source_id
+        \\SELECT name, query, source_name
         \\FROM datamark_view
         \\WHERE name = ?
         \\LIMIT 1
@@ -388,10 +386,9 @@ fn loadDatamarkViewForm(s: uboard.core.http.Scope, name: []const u8) !?DatamarkV
 
     const stored_name = try s.arena.allocator().dupe(u8, columnText(stmt, 0));
     const query = try s.arena.allocator().dupe(u8, columnText(stmt, 1));
-    const source_id_int = sqlite.sqlite3_column_int64(stmt, 2);
-    const source_id = try std.fmt.allocPrint(s.arena.allocator(), "{d}", .{source_id_int});
+    const source_name = try s.arena.allocator().dupe(u8, columnText(stmt, 2));
 
-    const sources = try loadSourceOptions(s.db, s.arena.allocator(), source_id_int);
+    const sources = try loadSourceOptions(s.db, s.arena.allocator(), source_name);
 
     return .{
         .title = "Editar vista Datamark",
@@ -399,7 +396,7 @@ fn loadDatamarkViewForm(s: uboard.core.http.Scope, name: []const u8) !?DatamarkV
         .original_name = stored_name,
         .name = stored_name,
         .query = query,
-        .source_id = source_id,
+        .source_name = source_name,
         .sources = sources,
         .has_error = false,
         .error_message = "",
@@ -413,7 +410,7 @@ fn newDatamarkViewForm(sources: []const DatamarkSourceOption, message: ?[]const 
         .original_name = "",
         .name = "",
         .query = "",
-        .source_id = "",
+        .source_name = "",
         .sources = sources,
         .has_error = message != null,
         .error_message = message orelse "",
@@ -425,7 +422,7 @@ fn datamarkViewFormFromValues(
     original_name: []const u8,
     name: []const u8,
     query: []const u8,
-    source_id: []const u8,
+    source_name: []const u8,
     message: ?[]const u8,
 ) DatamarkViewForm {
     return .{
@@ -434,7 +431,7 @@ fn datamarkViewFormFromValues(
         .original_name = original_name,
         .name = name,
         .query = query,
-        .source_id = source_id,
+        .source_name = source_name,
         .sources = sources,
         .has_error = message != null,
         .error_message = message orelse "",
@@ -448,7 +445,7 @@ fn datamarkViewFormWithError(form: DatamarkViewForm, message: []const u8) Datama
         .original_name = form.original_name,
         .name = form.name,
         .query = form.query,
-        .source_id = form.source_id,
+        .source_name = form.source_name,
         .sources = form.sources,
         .has_error = true,
         .error_message = message,
@@ -459,10 +456,10 @@ fn insertDatamarkView(
     db: *sqlite.sqlite3,
     name: []const u8,
     query: []const u8,
-    source_id: i64,
+    source_name: []const u8,
 ) !void {
     const sql =
-        \\INSERT INTO datamark_view (name, query, source_id)
+        \\INSERT INTO datamark_view (name, query, source_name)
         \\VALUES (?, ?, ?)
     ;
 
@@ -471,7 +468,7 @@ fn insertDatamarkView(
 
     try bindText(stmt, 1, name);
     try bindText(stmt, 2, query);
-    try bindInt64(stmt, 3, source_id);
+    try bindText(stmt, 3, source_name);
 
     try stepDone(db, stmt);
 }
@@ -481,13 +478,13 @@ fn updateDatamarkView(
     original_name: []const u8,
     name: []const u8,
     query: []const u8,
-    source_id: i64,
+    source_name: []const u8,
 ) !void {
     if (!try datamarkViewExists(db, original_name)) return error.NotFound;
 
     const sql =
         \\UPDATE datamark_view
-        \\SET name = ?, query = ?, source_id = ?
+        \\SET name = ?, query = ?, source_name = ?
         \\WHERE name = ?
     ;
 
@@ -496,7 +493,7 @@ fn updateDatamarkView(
 
     try bindText(stmt, 1, name);
     try bindText(stmt, 2, query);
-    try bindInt64(stmt, 3, source_id);
+    try bindText(stmt, 3, source_name);
     try bindText(stmt, 4, original_name);
 
     try stepDone(db, stmt);
@@ -529,9 +526,9 @@ fn datamarkViewExists(db: *sqlite.sqlite3, name: []const u8) !bool {
 fn loadSourceOptions(
     db: *sqlite.sqlite3,
     allocator: std.mem.Allocator,
-    selected: i64,
+    selected: []const u8,
 ) ![]const DatamarkSourceOption {
-    const sql = "SELECT id, name FROM datamark_source ORDER BY name ASC";
+    const sql = "SELECT name FROM datamark_source ORDER BY name ASC";
 
     const stmt = try prepareStatement(db, sql);
     defer _ = sqlite.sqlite3_finalize(stmt);
@@ -543,14 +540,11 @@ fn loadSourceOptions(
         if (rc == sqlite.SQLITE_DONE) break;
         if (rc != sqlite.SQLITE_ROW) return error.DatabaseError;
 
-        const id_int = sqlite.sqlite3_column_int64(stmt, 0);
-        const id_str = try std.fmt.allocPrint(allocator, "{d}", .{id_int});
-        const name = try allocator.dupe(u8, columnText(stmt, 1));
+        const name = try allocator.dupe(u8, columnText(stmt, 0));
 
         try options.append(allocator, .{
-            .id = id_str,
             .name = name,
-            .selected = id_int == selected,
+            .selected = std.mem.eql(u8, name, selected),
         });
     }
 
@@ -637,29 +631,30 @@ fn datamarkSourcesSave(r: zap.Request, s: uboard.core.http.Scope) !void {
         try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El nombre es obligatorio."));
         return;
     }
-    if (!std.mem.eql(u8, kind, "github") and !std.mem.eql(u8, kind, "drive")) {
+    const source_kind = uboard.utils.datamarkSourceKindFromString(kind) orelse {
         try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "El tipo debe ser github o drive."));
         return;
-    }
-    if (std.mem.eql(u8, kind, "github") and (gh_org.len == 0 or gh_repo.len == 0 or gh_release.len == 0 or gh_asset.len == 0)) {
+    };
+    const kind_value = uboard.utils.datamarkSourceKindValue(source_kind);
+    if (source_kind == .github and (gh_org.len == 0 or gh_repo.len == 0 or gh_release.len == 0 or gh_asset.len == 0)) {
         try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "Todos los campos de GitHub son obligatorios."));
         return;
     }
-    if (std.mem.eql(u8, kind, "drive") and drive_fpath.len == 0) {
+    if (source_kind == .drive and drive_fpath.len == 0) {
         try renderDatamarkSourceForm(r, sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, "La ruta del archivo de Drive es obligatoria."));
         return;
     }
 
-    const form = sourceFormFromValues(original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, null);
+    const form = sourceFormFromValues(original_name, name, kind_value, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath, null);
 
     if (original_name.len == 0) {
-        insertDatamarkSource(s.db, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath) catch |err| {
+        insertDatamarkSource(s.db, name, source_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath) catch |err| {
             const message = if (err == error.Constraint) "Ya existe una fuente Datamark con ese nombre." else "No se pudo guardar la fuente Datamark.";
             try renderDatamarkSourceForm(r, sourceFormWithError(form, message));
             return;
         };
     } else {
-        updateDatamarkSource(s.db, original_name, name, kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath) catch |err| {
+        updateDatamarkSource(s.db, original_name, name, source_kind, description, gh_org, gh_repo, gh_release, gh_asset, drive_fpath) catch |err| {
             const message = switch (err) {
                 error.Constraint => "Ya existe una fuente Datamark con ese nombre.",
                 error.NotFound => "Fuente Datamark no encontrada.",
@@ -723,13 +718,13 @@ fn renderDatamarkSourcesList(
         if (rc != sqlite.SQLITE_ROW) return error.DatabaseError;
 
         const name = try alloc.dupe(u8, columnText(stmt, 0));
-        const kind = try alloc.dupe(u8, columnText(stmt, 1));
+        const kind = uboard.utils.datamarkSourceKindFromString(columnText(stmt, 1)) orelse return error.DatabaseError;
         const description = try alloc.dupe(u8, columnText(stmt, 2));
         const url_name = try queryComponentEncode(alloc, name);
 
         try sources.append(alloc, .{
             .name = name,
-            .kind = kind,
+            .kind = uboard.utils.datamarkSourceKindLabel(kind),
             .description = description,
             .url_name = url_name,
         });
@@ -755,8 +750,8 @@ fn loadDatamarkSourceForm(s: uboard.core.http.Scope, name: []const u8) !?Datamar
         \\  COALESCE(gh.release, ''), COALESCE(gh.asset, ''),
         \\  COALESCE(dr.fpath, '')
         \\FROM datamark_source ds
-        \\LEFT JOIN datamark_source_github gh ON gh.source_id = ds.id
-        \\LEFT JOIN datamark_source_drive dr ON dr.source_id = ds.id
+        \\LEFT JOIN datamark_source_github gh ON gh.source_name = ds.name
+        \\LEFT JOIN datamark_source_drive dr ON dr.source_name = ds.name
         \\WHERE ds.name = ?
         \\LIMIT 1
     ;
@@ -793,7 +788,7 @@ fn newDatamarkSourceForm(message: ?[]const u8) DatamarkSourceForm {
         .submit_label = "Crear",
         .original_name = "",
         .name = "",
-        .kind = "github",
+        .kind = uboard.utils.datamarkSourceKindValue(.github),
         .description = "",
         .gh_org = "",
         .gh_repo = "",
@@ -855,7 +850,7 @@ fn sourceFormWithError(form: DatamarkSourceForm, message: []const u8) DatamarkSo
 fn insertDatamarkSource(
     db: *sqlite.sqlite3,
     name: []const u8,
-    kind: []const u8,
+    kind: uboard.utils.DatamarkSourceKind,
     description: []const u8,
     gh_org: []const u8,
     gh_repo: []const u8,
@@ -863,31 +858,30 @@ fn insertDatamarkSource(
     gh_asset: []const u8,
     drive_fpath: []const u8,
 ) !void {
-    const base_sql = "INSERT INTO datamark_source (kind, name, description) VALUES (?, ?, ?)";
+    const kind_value = uboard.utils.datamarkSourceKindValue(kind);
+    const base_sql = "INSERT INTO datamark_source (name, kind, description) VALUES (?, ?, ?)";
     const base_stmt = try prepareStatement(db, base_sql);
     defer _ = sqlite.sqlite3_finalize(base_stmt);
-    try bindText(base_stmt, 1, kind);
-    try bindText(base_stmt, 2, name);
+    try bindText(base_stmt, 1, name);
+    try bindText(base_stmt, 2, kind_value);
     try bindText(base_stmt, 3, description);
     try stepDone(db, base_stmt);
 
-    const source_id = sqlite.sqlite3_last_insert_rowid(db);
-
-    if (std.mem.eql(u8, kind, "github")) {
-        const gh_sql = "INSERT INTO datamark_source_github (source_id, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
+    if (kind == .github) {
+        const gh_sql = "INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
         const gh_stmt = try prepareStatement(db, gh_sql);
         defer _ = sqlite.sqlite3_finalize(gh_stmt);
-        try bindInt64(gh_stmt, 1, source_id);
+        try bindText(gh_stmt, 1, name);
         try bindText(gh_stmt, 2, gh_org);
         try bindText(gh_stmt, 3, gh_repo);
         try bindText(gh_stmt, 4, gh_release);
         try bindText(gh_stmt, 5, gh_asset);
         try stepDone(db, gh_stmt);
     } else {
-        const dr_sql = "INSERT INTO datamark_source_drive (source_id, fpath) VALUES (?, ?)";
+        const dr_sql = "INSERT INTO datamark_source_drive (source_name, fpath) VALUES (?, ?)";
         const dr_stmt = try prepareStatement(db, dr_sql);
         defer _ = sqlite.sqlite3_finalize(dr_stmt);
-        try bindInt64(dr_stmt, 1, source_id);
+        try bindText(dr_stmt, 1, name);
         try bindText(dr_stmt, 2, drive_fpath);
         try stepDone(db, dr_stmt);
     }
@@ -897,7 +891,7 @@ fn updateDatamarkSource(
     db: *sqlite.sqlite3,
     original_name: []const u8,
     name: []const u8,
-    kind: []const u8,
+    kind: uboard.utils.DatamarkSourceKind,
     description: []const u8,
     gh_org: []const u8,
     gh_repo: []const u8,
@@ -905,45 +899,46 @@ fn updateDatamarkSource(
     gh_asset: []const u8,
     drive_fpath: []const u8,
 ) !void {
-    const source_id = try getDatamarkSourceId(db, original_name) orelse return error.NotFound;
+    if (!try datamarkSourceExists(db, original_name)) return error.NotFound;
 
-    const update_sql = "UPDATE datamark_source SET name = ?, kind = ?, description = ? WHERE id = ?";
+    const kind_value = uboard.utils.datamarkSourceKindValue(kind);
+    const update_sql = "UPDATE datamark_source SET name = ?, kind = ?, description = ? WHERE name = ?";
     const update_stmt = try prepareStatement(db, update_sql);
     defer _ = sqlite.sqlite3_finalize(update_stmt);
     try bindText(update_stmt, 1, name);
-    try bindText(update_stmt, 2, kind);
+    try bindText(update_stmt, 2, kind_value);
     try bindText(update_stmt, 3, description);
-    try bindInt64(update_stmt, 4, source_id);
+    try bindText(update_stmt, 4, original_name);
     try stepDone(db, update_stmt);
 
     // Replace variant rows (handles kind changes)
-    const del_gh = "DELETE FROM datamark_source_github WHERE source_id = ?";
+    const del_gh = "DELETE FROM datamark_source_github WHERE source_name = ?";
     const del_gh_stmt = try prepareStatement(db, del_gh);
     defer _ = sqlite.sqlite3_finalize(del_gh_stmt);
-    try bindInt64(del_gh_stmt, 1, source_id);
+    try bindText(del_gh_stmt, 1, name);
     try stepDone(db, del_gh_stmt);
 
-    const del_dr = "DELETE FROM datamark_source_drive WHERE source_id = ?";
+    const del_dr = "DELETE FROM datamark_source_drive WHERE source_name = ?";
     const del_dr_stmt = try prepareStatement(db, del_dr);
     defer _ = sqlite.sqlite3_finalize(del_dr_stmt);
-    try bindInt64(del_dr_stmt, 1, source_id);
+    try bindText(del_dr_stmt, 1, name);
     try stepDone(db, del_dr_stmt);
 
-    if (std.mem.eql(u8, kind, "github")) {
-        const gh_sql = "INSERT INTO datamark_source_github (source_id, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
+    if (kind == .github) {
+        const gh_sql = "INSERT INTO datamark_source_github (source_name, org, repo, release, asset) VALUES (?, ?, ?, ?, ?)";
         const gh_stmt = try prepareStatement(db, gh_sql);
         defer _ = sqlite.sqlite3_finalize(gh_stmt);
-        try bindInt64(gh_stmt, 1, source_id);
+        try bindText(gh_stmt, 1, name);
         try bindText(gh_stmt, 2, gh_org);
         try bindText(gh_stmt, 3, gh_repo);
         try bindText(gh_stmt, 4, gh_release);
         try bindText(gh_stmt, 5, gh_asset);
         try stepDone(db, gh_stmt);
     } else {
-        const dr_sql = "INSERT INTO datamark_source_drive (source_id, fpath) VALUES (?, ?)";
+        const dr_sql = "INSERT INTO datamark_source_drive (source_name, fpath) VALUES (?, ?)";
         const dr_stmt = try prepareStatement(db, dr_sql);
         defer _ = sqlite.sqlite3_finalize(dr_stmt);
-        try bindInt64(dr_stmt, 1, source_id);
+        try bindText(dr_stmt, 1, name);
         try bindText(dr_stmt, 2, drive_fpath);
         try stepDone(db, dr_stmt);
     }
@@ -959,8 +954,8 @@ fn deleteDatamarkSource(db: *sqlite.sqlite3, name: []const u8) !void {
     try stepDone(db, stmt);
 }
 
-fn getDatamarkSourceId(db: *sqlite.sqlite3, name: []const u8) !?i64 {
-    const sql = "SELECT id FROM datamark_source WHERE name = ? LIMIT 1";
+fn datamarkSourceExists(db: *sqlite.sqlite3, name: []const u8) !bool {
+    const sql = "SELECT 1 FROM datamark_source WHERE name = ? LIMIT 1";
 
     const stmt = try prepareStatement(db, sql);
     defer _ = sqlite.sqlite3_finalize(stmt);
@@ -968,9 +963,9 @@ fn getDatamarkSourceId(db: *sqlite.sqlite3, name: []const u8) !?i64 {
     try bindText(stmt, 1, name);
 
     const rc = sqlite.sqlite3_step(stmt);
-    if (rc == sqlite.SQLITE_DONE) return null;
+    if (rc == sqlite.SQLITE_DONE) return false;
     if (rc != sqlite.SQLITE_ROW) return error.DatabaseError;
-    return sqlite.sqlite3_column_int64(stmt, 0);
+    return true;
 }
 
 // ── Datamark Reports ──────────────────────────────────────────────────────────
@@ -1018,7 +1013,7 @@ fn datamarkReportsRun(r: zap.Request, s: uboard.core.http.Scope) !void {
     const view_sql =
         \\SELECT dv.name
         \\FROM datamark_view dv
-        \\JOIN datamark_source ds ON ds.id = dv.source_id
+        \\JOIN datamark_source ds ON ds.name = dv.source_name
         \\WHERE ds.name = ?
         \\ORDER BY dv.name ASC
     ;
@@ -1099,7 +1094,7 @@ fn loadDatamarkReport(r: zap.Request, s: uboard.core.http.Scope) !DatamarkReport
     const query_sql =
         \\SELECT dv.query
         \\FROM datamark_view dv
-        \\JOIN datamark_source ds ON ds.id = dv.source_id
+        \\JOIN datamark_source ds ON ds.name = dv.source_name
         \\WHERE ds.name = ?
         \\  AND dv.name = ?
         \\LIMIT 1

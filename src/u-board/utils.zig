@@ -7,12 +7,32 @@ pub const Role = enum(i64) {
     analist = 3,
 };
 
+pub const DatamarkSourceKind = enum {
+    github,
+    drive,
+};
+
 pub fn roleLabel(role: Role) []const u8 {
     return switch (role) {
         .root => "root",
         .admin => "administrador",
         .staff => "staff",
         .analist => "analista",
+    };
+}
+
+pub fn datamarkSourceKindFromString(kind: []const u8) ?DatamarkSourceKind {
+    return std.meta.stringToEnum(DatamarkSourceKind, kind);
+}
+
+pub fn datamarkSourceKindValue(kind: DatamarkSourceKind) []const u8 {
+    return @tagName(kind);
+}
+
+pub fn datamarkSourceKindLabel(kind: DatamarkSourceKind) []const u8 {
+    return switch (kind) {
+        .github => "github",
+        .drive => "drive",
     };
 }
 

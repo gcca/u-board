@@ -25,14 +25,15 @@ CREATE TABLE auth_app_provider (
 );
 
 CREATE TABLE datamark_source (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT PRIMARY KEY NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('github', 'drive')),
-  name TEXT NOT NULL UNIQUE,
   description TEXT NOT NULL DEFAULT ''
 );
 
+CREATE INDEX datamark_source_name_idx ON datamark_source(name);
+
 CREATE TABLE datamark_source_github (
-  source_id INTEGER PRIMARY KEY NOT NULL REFERENCES datamark_source(id) ON DELETE CASCADE,
+  source_name TEXT PRIMARY KEY NOT NULL REFERENCES datamark_source(name) ON UPDATE CASCADE ON DELETE CASCADE,
   org TEXT NOT NULL,
   repo TEXT NOT NULL,
   release TEXT NOT NULL,
@@ -40,14 +41,14 @@ CREATE TABLE datamark_source_github (
 );
 
 CREATE TABLE datamark_source_drive (
-  source_id INTEGER PRIMARY KEY NOT NULL REFERENCES datamark_source(id) ON DELETE CASCADE,
+  source_name TEXT PRIMARY KEY NOT NULL REFERENCES datamark_source(name) ON UPDATE CASCADE ON DELETE CASCADE,
   fpath TEXT NOT NULL
 );
 
 CREATE TABLE datamark_view (
   name TEXT PRIMARY KEY NOT NULL,
   query TEXT NOT NULL,
-  source_id INTEGER NOT NULL REFERENCES datamark_source(id) ON DELETE CASCADE,
+  source_name TEXT NOT NULL REFERENCES datamark_source(name) ON UPDATE CASCADE ON DELETE CASCADE,
   create_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 

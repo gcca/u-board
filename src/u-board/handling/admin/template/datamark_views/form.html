@@ -37,9 +37,9 @@
         <div class="label">
           <span class="label-text">Fuente</span>
         </div>
-        <select name="source_id" class="select select-bordered w-full" required>
+        <select name="source_name" class="select select-bordered w-full" required>
           {{#sources}}
-          <option value="{{id}}"{{#selected}} selected{{/selected}}>{{name}}</option>
+          <option value="{{name}}"{{#selected}} selected{{/selected}}>{{name}}</option>
           {{/sources}}
         </select>
       </div>

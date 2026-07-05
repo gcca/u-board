@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Renamed the role-3 route group from `user` to `analist`; its dashboard now lives under `/u-board/analist`.
+- Changed Datamark source identity to `datamark_source.name`, updated dependent tables to `source_name`, and centralized Datamark source kind parsing in `utils.zig`.
 
 ## [2026-06-20]
 
@@ -17,11 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Full CRUD for datamark sources with support for `github` (org, repo, release, asset) and `drive` (fpath) kinds.
   - Dedicated list and form templates with dynamic field visibility.
   - Integrated with HTMX for in-page interactions.
-- Datamark Views now link to a `datamark_source` via `source_id` (integer FK with cascade delete).
+- Datamark Views now link to a `datamark_source` via `source_name` (text FK with cascade delete/update).
 - Updated database fixtures with additional sample data for the new tables.
 
 ### Changed
-- Database schema and the single migration (`20260508130128_01_init.sql`) extended with `datamark_source`, `datamark_source_github`, `datamark_source_drive`, and updated `datamark_view` (added `source_id`).
+- Database schema and the single migration (`20260508130128_01_init.sql`) extended with `datamark_source`, `datamark_source_github`, `datamark_source_drive`, and updated `datamark_view` (added `source_name`).
 - Admin navigation and templates updated to surface Datamark Sources alongside Datamark Views.
 - Admin routes (`handling/admin/routes.zig`) significantly expanded with source and view handlers.
 

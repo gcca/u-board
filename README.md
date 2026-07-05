@@ -58,7 +58,7 @@ Server listens on **port 5561**. Navigate to `http://localhost:5561/u-board/auth
 
 ## Database Migrations
 
-Always create migrations via dbmate, never hand-create timestamped files:
+Current pre-first-deploy schema work updates the initial migration directly. After first deploy, create migrations via dbmate:
 
 ```sh
 DATABASE_URL="sqlite:data/u-board.db" dbmate new {migration_name}

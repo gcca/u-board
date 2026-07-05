@@ -32,6 +32,12 @@ pub fn open(allocator: std.mem.Allocator, database_url: []const u8) !*sqlite.sql
         return OpenError.OpenFailed;
     }
 
+    if (sqlite.sqlite3_exec(db.?, "PRAGMA foreign_keys = ON", null, null, null) != sqlite.SQLITE_OK) {
+        std.debug.print("failed to enable foreign keys for database {s}: {s}\n", .{ database_path, sqliteErrorMessage(db) });
+        _ = sqlite.sqlite3_close(db.?);
+        return OpenError.OpenFailed;
+    }
+
     return db.?;
 }
 

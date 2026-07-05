@@ -87,7 +87,7 @@ fn loadGithubSources(allocator: std.mem.Allocator, db: *c.sqlite3) ![]SourceInfo
     const sql =
         \\SELECT ds.name, gh.asset
         \\FROM datamark_source ds
-        \\JOIN datamark_source_github gh ON gh.source_id = ds.id
+        \\JOIN datamark_source_github gh ON gh.source_name = ds.name
         \\ORDER BY ds.name
     ;
 
@@ -131,7 +131,7 @@ fn loadDriveSourceNames(allocator: std.mem.Allocator, db: *c.sqlite3) ![][]u8 {
     const sql =
         \\SELECT ds.name
         \\FROM datamark_source ds
-        \\JOIN datamark_source_drive dr ON dr.source_id = ds.id
+        \\JOIN datamark_source_drive dr ON dr.source_name = ds.name
         \\ORDER BY ds.name
     ;
 
