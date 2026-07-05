@@ -107,6 +107,6 @@ fn datamarkSourcesTableGet(r: zap.Request, s: uboard.core.http.Scope) !void {
         return;
     };
 
-    const table = try uboard.handling.analist.datamark_sources.loadTable(s.arena.allocator(), s.db, name);
+    const table = try uboard.handling.analist.datamark_sources.loadTable(s.arena.allocator(), s.db, name, r);
     try uboard.shortcuts.renderWith(r, datamarkSourcesTableTemplate, table);
 }

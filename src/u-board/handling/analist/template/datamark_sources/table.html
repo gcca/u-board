@@ -19,6 +19,104 @@
   {{/has_error}}
 
   {{^has_error}}
+  {{#has_filter_columns}}
+  <form id="source-filters" class="mb-4"
+      hx-get="/u-board/analist/datamark-sources/table"
+      hx-target="#main-content"
+      hx-swap="innerHTML">
+    <input type="hidden" name="name" value="{{name}}" />
+
+    <div class="collapse collapse-arrow rounded-lg bg-base-100 shadow">
+      <input type="checkbox" {{#has_active_filters}}checked{{/has_active_filters}} />
+      <div class="collapse-title min-h-0 py-4 font-semibold after:top-4">Filtros</div>
+      <div class="collapse-content">
+        <div class="mb-4">
+          <span class="text-sm font-medium">Columnas a filtrar</span>
+          <div class="mt-2 flex flex-wrap gap-3">
+            {{#filter_columns}}
+            <label class="label cursor-pointer gap-2">
+              <input type="checkbox" class="checkbox checkbox-sm" data-filter-toggle="{{index_str}}" {{#is_active}}checked{{/is_active}} />
+              <span class="label-text font-mono">{{name}}</span>
+            </label>
+            {{/filter_columns}}
+          </div>
+        </div>
+
+        <div class="grid gap-3">
+          {{#filter_columns}}
+          <div class="grid gap-2 rounded-lg p-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.5fr)] md:items-center{{#is_active}} bg-base-200{{/is_active}}"
+              data-filter-row="{{index_str}}" {{^is_active}}style="display:none"{{/is_active}}>
+            <span class="text-sm font-medium font-mono">{{name}}</span>
+            <select name="f{{index_str}}_op" class="select select-bordered select-sm w-full" {{^is_active}}disabled{{/is_active}}>
+              {{#ops}}
+              <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+              {{/ops}}
+            </select>
+            <div class="flex flex-wrap gap-2">
+              {{^is_boolean}}
+              <input name="f{{index_str}}_v0"
+                  class="input input-bordered input-sm min-w-0 flex-1"
+                  value="{{v0}}"
+                  placeholder="Valor"
+                  {{#is_number}}type="number" step="any"{{/is_number}}
+                  {{#is_date}}type="date"{{/is_date}}
+                  {{#is_datetime}}type="datetime-local"{{/is_datetime}}
+                  {{#is_text}}type="text"{{/is_text}}
+                  {{#is_fallback}}type="text"{{/is_fallback}}
+                  {{^is_active}}disabled{{/is_active}} />
+              {{#show_v1}}
+              <input name="f{{index_str}}_v1"
+                  class="input input-bordered input-sm min-w-0 flex-1"
+                  value="{{v1}}"
+                  placeholder="Hasta"
+                  {{#is_number}}type="number" step="any"{{/is_number}}
+                  {{#is_date}}type="date"{{/is_date}}
+                  {{#is_datetime}}type="datetime-local"{{/is_datetime}}
+                  {{^is_active}}disabled{{/is_active}} />
+              {{/show_v1}}
+              {{/is_boolean}}
+            </div>
+          </div>
+          {{/filter_columns}}
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-primary btn-sm">Aplicar filtros</button>
+          <button type="button" class="btn btn-ghost btn-sm"
+              hx-get="/u-board/analist/datamark-sources/table?name={{url_name}}"
+              hx-target="#main-content"
+              hx-swap="innerHTML">Limpiar todo</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var form = document.getElementById('source-filters');
+        if (!form) return;
+        form.querySelectorAll('[data-filter-toggle]').forEach(function (checkbox) {
+          var row = form.querySelector('[data-filter-row="' + checkbox.dataset.filterToggle + '"]');
+          if (!row) return;
+          checkbox.addEventListener('change', function () {
+            row.style.display = checkbox.checked ? '' : 'none';
+            row.querySelectorAll('select, input').forEach(function (field) {
+              field.disabled = !checkbox.checked;
+            });
+          });
+        });
+      })();
+    </script>
+  </form>
+  {{/has_filter_columns}}
+
+  {{#has_active_filters}}
+  <div class="mb-4 flex flex-wrap gap-2">
+    {{#active_filters}}
+    <span class="badge badge-outline gap-1">{{label}}: {{summary}}</span>
+    {{/active_filters}}
+  </div>
+  {{/has_active_filters}}
+
   <p class="mb-2 text-sm opacity-60">{{row_count_label}}</p>
 
   <div class="overflow-x-auto rounded-lg bg-base-100 shadow">
