@@ -94,6 +94,8 @@ pub const DatamarkSourceTable = struct {
     has_filter_columns: bool,
     active_filters: []const ActiveFilter,
     has_active_filters: bool,
+    export_b64: []const u8,
+    has_export_data: bool,
 };
 
 pub fn listSources(allocator: std.mem.Allocator, db: *uboard.core.db.c.sqlite3) ![]DatamarkSourceListItem {
@@ -256,19 +258,25 @@ pub fn loadTable(allocator: std.mem.Allocator, db: *uboard.core.db.c.sqlite3, na
     const filter_views = try buildFilterColumnViews(filter_columns, allocator);
     const active_filters = try buildActiveFilters(filter_columns, allocator);
 
+    const result_columns = try columns.toOwnedSlice();
+    const result_rows = try rows.toOwnedSlice();
+    const export_b64 = if (row_count > 0) try buildExportB64(allocator, result_columns, result_rows) else "";
+
     return .{
         .name = try allocator.dupe(u8, name),
         .url_name = source_url_name,
         .has_error = false,
         .error_message = "",
-        .columns = try columns.toOwnedSlice(),
-        .rows = try rows.toOwnedSlice(),
+        .columns = result_columns,
+        .rows = result_rows,
         .has_rows = row_count > 0,
         .row_count_label = row_count_label,
         .filter_columns = filter_views,
         .has_filter_columns = filter_views.len > 0,
         .active_filters = active_filters,
         .has_active_filters = active_filters.len > 0,
+        .export_b64 = export_b64,
+        .has_export_data = row_count > 0,
     };
 }
 
@@ -286,6 +294,8 @@ fn errorTable(allocator: std.mem.Allocator, name: []const u8, message: []const u
         .has_filter_columns = false,
         .active_filters = &.{},
         .has_active_filters = false,
+        .export_b64 = "",
+        .has_export_data = false,
     };
 }
 
@@ -353,6 +363,74 @@ fn urlEncode(allocator: std.mem.Allocator, value: []const u8) ![]const u8 {
     }
 
     return encoded.toOwnedSlice();
+}
+
+// ── XLSX export ──────────────────────────────────────────────────────────────
+//
+// Client-side export via SheetJS (loaded once in analist/template/index.html).
+// The server only serializes the already-fetched rows/columns to JSON and
+// base64-encodes them for the browser to decode and hand to XLSX.utils —
+// no server-side spreadsheet generation. Deliberately a fresh copy, not a
+// call into admin/datamark_reports.zig's serializeReportExportJson — see
+// [[feedback-role-isolation]].
+
+fn escapeJsonString(alloc: std.mem.Allocator, s: []const u8) ![]const u8 {
+    var out: std.array_list.AlignedManaged(u8, null) = .init(alloc);
+    for (s) |c| {
+        switch (c) {
+            '"' => try out.appendSlice("\\\""),
+            '\\' => try out.appendSlice("\\\\"),
+            '\n' => try out.appendSlice("\\n"),
+            '\r' => try out.appendSlice("\\r"),
+            '\t' => try out.appendSlice("\\t"),
+            '<' => try out.appendSlice("\\u003c"),
+            else => try out.append(c),
+        }
+    }
+    return try out.toOwnedSlice();
+}
+
+fn serializeExportJson(
+    alloc: std.mem.Allocator,
+    columns: []const DatamarkSourceColumn,
+    rows: []const DatamarkSourceRow,
+) ![]const u8 {
+    var out: std.array_list.AlignedManaged(u8, null) = .init(alloc);
+    try out.appendSlice("{\"columns\":[");
+    for (columns, 0..) |col, i| {
+        if (i > 0) try out.appendSlice(",");
+        const esc = try escapeJsonString(alloc, col.name);
+        defer alloc.free(esc);
+        try out.print("\"{s}\"", .{esc});
+    }
+    try out.appendSlice("],\"rows\":[");
+    for (rows, 0..) |row, ri| {
+        if (ri > 0) try out.appendSlice(",");
+        try out.appendSlice("[");
+        for (row.cells, 0..) |cell, ci| {
+            if (ci > 0) try out.appendSlice(",");
+            const esc = try escapeJsonString(alloc, cell.value);
+            defer alloc.free(esc);
+            try out.print("\"{s}\"", .{esc});
+        }
+        try out.appendSlice("]");
+    }
+    try out.appendSlice("]}");
+    return try out.toOwnedSlice();
+}
+
+fn buildExportB64(
+    alloc: std.mem.Allocator,
+    columns: []const DatamarkSourceColumn,
+    rows: []const DatamarkSourceRow,
+) ![]const u8 {
+    const json = try serializeExportJson(alloc, columns, rows);
+    defer alloc.free(json);
+
+    const out_len = std.base64.standard.Encoder.calcSize(json.len);
+    const buf = try alloc.alloc(u8, out_len);
+    const encoded = std.base64.standard.Encoder.encode(buf, json);
+    return encoded;
 }
 
 // ── Column filters ───────────────────────────────────────────────────────────
