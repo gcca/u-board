@@ -41,7 +41,7 @@
             </div>
             <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
               <input type="text" class="input input-bordered input-sm mb-2 w-full" placeholder="Buscar columna..." autocomplete="off" data-column-search />
-              <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0" data-column-options>
+              <ul class="menu menu-sm w-full max-h-64 flex-nowrap overflow-y-auto rounded-box bg-base-100 p-0" data-column-options>
                 {{#filter_columns}}
                 <li data-column-option="{{index_str}}" data-column-name="{{name}}"{{#is_active}} class="hidden"{{/is_active}}>
                   <button type="button" class="font-mono" data-add-filter="{{index_str}}">{{name}}</button>
@@ -63,18 +63,16 @@
               </svg>
               Mostrar columnas
             </div>
-            <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-              <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0">
-                {{#filter_columns}}
-                <li>
-                  <label class="label cursor-pointer justify-start gap-2">
-                    <input type="checkbox" class="checkbox checkbox-sm" name="col{{index_str}}" value="1" {{#is_shown}}checked{{/is_shown}} />
-                    <span class="label-text font-mono">{{name}}</span>
-                  </label>
-                </li>
-                {{/filter_columns}}
-              </ul>
-            </div>
+            <ul tabindex="0" class="dropdown-content menu menu-sm z-20 mt-1 w-72 max-h-64 flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+              {{#filter_columns}}
+              <li>
+                <label class="label cursor-pointer justify-start gap-2">
+                  <input type="checkbox" class="checkbox checkbox-sm" name="col{{index_str}}" value="1" {{#is_shown}}checked{{/is_shown}} />
+                  <span class="label-text font-mono">{{name}}</span>
+                </label>
+              </li>
+              {{/filter_columns}}
+            </ul>
           </div>
         </div>
       </div>
