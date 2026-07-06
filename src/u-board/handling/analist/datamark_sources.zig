@@ -8,7 +8,7 @@ const duckdb = @cImport({
 });
 
 const duckdb_path = "data/dmark.db";
-const table_row_limit: u64 = 750;
+const table_row_limit: u64 = 350;
 
 pub const DatamarkSourceListItem = struct {
     name: []const u8,
