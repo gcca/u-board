@@ -52,6 +52,7 @@ const FilterColumn = struct {
     v0: []const u8,
     v1: []const u8,
     has_filter: bool,
+    is_shown: bool,
 };
 
 pub const FilterColumnView = struct {
@@ -69,6 +70,7 @@ pub const FilterColumnView = struct {
     is_fallback: bool,
     show_v1: bool,
     is_active: bool,
+    is_shown: bool,
 };
 
 pub const ActiveFilter = struct {
@@ -169,6 +171,7 @@ pub fn loadTable(allocator: std.mem.Allocator, db: *uboard.core.db.c.sqlite3, na
 
     const filter_columns = try probeFilterColumns(conn, table_ident, allocator);
     try parseFilterParams(r, filter_columns, allocator);
+    try parseSelectedColumns(r, filter_columns, allocator);
 
     const query = try buildFilteredQuery(allocator, table_ident, filter_columns);
     const query_z = try allocator.dupeZ(u8, query);
@@ -403,6 +406,7 @@ fn probeFilterColumns(
             .v0 = "",
             .v1 = "",
             .has_filter = false,
+            .is_shown = true,
         });
     }
 
@@ -428,11 +432,60 @@ fn parseFilterParams(r: zap.Request, columns: []FilterColumn, alloc: std.mem.All
     }
 }
 
+fn parseSelectedColumns(r: zap.Request, columns: []FilterColumn, alloc: std.mem.Allocator) !void {
+    var any_present = false;
+
+    for (columns) |*col| {
+        const key = try std.fmt.allocPrint(alloc, "col{d}", .{col.index});
+        defer alloc.free(key);
+
+        const present = (try r.getParamStr(alloc, key)) != null;
+        if (present) any_present = true;
+        col.is_shown = present;
+    }
+
+    // No `col{index}` params at all means the form was never submitted (first
+    // load, or "Limpiar todo") — default to showing every column rather than
+    // treating it the same as "user unchecked everything".
+    if (!any_present) {
+        for (columns) |*col| col.is_shown = true;
+    }
+}
+
+fn buildSelectClause(alloc: std.mem.Allocator, columns: []const FilterColumn) ![]const u8 {
+    var any_shown = false;
+    for (columns) |col| {
+        if (col.is_shown) {
+            any_shown = true;
+            break;
+        }
+    }
+    if (!any_shown) return try alloc.dupe(u8, "*");
+
+    var list: std.array_list.AlignedManaged(u8, null) = .init(alloc);
+    var first = true;
+
+    for (columns) |col| {
+        if (!col.is_shown) continue;
+        const ident = try quoteIdent(alloc, col.name);
+        defer alloc.free(ident);
+
+        if (!first) try list.appendSlice(", ");
+        try list.appendSlice(ident);
+        first = false;
+    }
+
+    return try list.toOwnedSlice();
+}
+
 fn buildFilteredQuery(
     alloc: std.mem.Allocator,
     table_ident: []const u8,
     columns: []const FilterColumn,
 ) ![]const u8 {
+    const select_clause = try buildSelectClause(alloc, columns);
+    defer alloc.free(select_clause);
+
     var where: std.array_list.AlignedManaged(u8, null) = .init(alloc);
     var first = true;
 
@@ -447,10 +500,10 @@ fn buildFilteredQuery(
     }
 
     if (where.items.len == 0) {
-        return try std.fmt.allocPrint(alloc, "SELECT * FROM {s} LIMIT {d}", .{ table_ident, table_row_limit });
+        return try std.fmt.allocPrint(alloc, "SELECT {s} FROM {s} LIMIT {d}", .{ select_clause, table_ident, table_row_limit });
     }
 
-    return try std.fmt.allocPrint(alloc, "SELECT * FROM {s} WHERE {s} LIMIT {d}", .{ table_ident, where.items, table_row_limit });
+    return try std.fmt.allocPrint(alloc, "SELECT {s} FROM {s} WHERE {s} LIMIT {d}", .{ select_clause, table_ident, where.items, table_row_limit });
 }
 
 fn buildFilterColumnViews(
@@ -477,6 +530,7 @@ fn buildFilterColumnViews(
             .is_fallback = col.kind == .fallback,
             .show_v1 = std.mem.eql(u8, col.op, "between"),
             .is_active = col.has_filter,
+            .is_shown = col.is_shown,
         });
     }
 

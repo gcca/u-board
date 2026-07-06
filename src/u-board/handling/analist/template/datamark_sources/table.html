@@ -29,25 +29,52 @@
     <div class="rounded-lg bg-base-100 p-4 shadow">
       <div class="mb-4 font-semibold">Filtros</div>
 
-      <div class="mb-4">
-        <span class="text-sm font-medium">Columnas a filtrar</span>
-        <div class="dropdown mt-2">
-          <div tabindex="0" role="button" class="btn btn-sm btn-outline">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Agregar columna
+      <div class="mb-4 flex flex-wrap gap-6">
+        <div>
+          <span class="text-sm font-medium">Columnas a filtrar</span>
+          <div class="dropdown mt-2">
+            <div tabindex="0" role="button" class="btn btn-sm btn-outline">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Agregar columna
+            </div>
+            <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+              <input type="text" class="input input-bordered input-sm mb-2 w-full" placeholder="Buscar columna..." autocomplete="off" data-column-search />
+              <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0" data-column-options>
+                {{#filter_columns}}
+                <li data-column-option="{{index_str}}" data-column-name="{{name}}"{{#is_active}} class="hidden"{{/is_active}}>
+                  <button type="button" class="font-mono" data-add-filter="{{index_str}}">{{name}}</button>
+                </li>
+                {{/filter_columns}}
+                <li data-column-empty class="hidden px-3 py-2 text-sm opacity-60">Sin resultados</li>
+              </ul>
+            </div>
           </div>
-          <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-            <input type="text" class="input input-bordered input-sm mb-2 w-full" placeholder="Buscar columna..." autocomplete="off" data-column-search />
-            <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0" data-column-options>
-              {{#filter_columns}}
-              <li data-column-option="{{index_str}}" data-column-name="{{name}}"{{#is_active}} class="hidden"{{/is_active}}>
-                <button type="button" class="font-mono" data-add-filter="{{index_str}}">{{name}}</button>
-              </li>
-              {{/filter_columns}}
-              <li data-column-empty class="hidden px-3 py-2 text-sm opacity-60">Sin resultados</li>
-            </ul>
+        </div>
+
+        <div>
+          <span class="text-sm font-medium">Columnas a mostrar</span>
+          <div class="dropdown mt-2">
+            <div tabindex="0" role="button" class="btn btn-sm btn-outline">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              Mostrar columnas
+            </div>
+            <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+              <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0">
+                {{#filter_columns}}
+                <li>
+                  <label class="label cursor-pointer justify-start gap-2">
+                    <input type="checkbox" class="checkbox checkbox-sm" name="col{{index_str}}" value="1" {{#is_shown}}checked{{/is_shown}} />
+                    <span class="label-text font-mono">{{name}}</span>
+                  </label>
+                </li>
+                {{/filter_columns}}
+              </ul>
+            </div>
           </div>
         </div>
       </div>
