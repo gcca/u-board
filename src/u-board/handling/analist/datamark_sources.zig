@@ -18,6 +18,9 @@ pub const DatamarkSourceListItem = struct {
 
 pub const DatamarkSourceColumn = struct {
     name: []const u8,
+    sort_url: []const u8,
+    is_sorted_asc: bool,
+    is_sorted_desc: bool,
 };
 
 pub const DatamarkSourceCell = struct {
@@ -169,11 +172,27 @@ pub fn loadTable(allocator: std.mem.Allocator, db: *uboard.core.db.c.sqlite3, na
     const table_ident = try quoteIdent(allocator, name);
     defer allocator.free(table_ident);
 
+    const source_url_name = try urlEncode(allocator, name);
+
     const filter_columns = try probeFilterColumns(conn, table_ident, allocator);
     try parseFilterParams(r, filter_columns, allocator);
     try parseSelectedColumns(r, filter_columns, allocator);
 
-    const query = try buildFilteredQuery(allocator, table_ident, filter_columns);
+    const sort_raw = try r.getParamStr(allocator, "sort");
+    const sort_dir_raw = try r.getParamStr(allocator, "dir");
+    const sort_desc = if (sort_dir_raw) |d| std.mem.eql(u8, d, "desc") else false;
+
+    var sort_column_name: ?[]const u8 = null;
+    if (sort_raw) |wanted| {
+        for (filter_columns) |col| {
+            if (std.mem.eql(u8, col.name, wanted)) {
+                sort_column_name = col.name;
+                break;
+            }
+        }
+    }
+
+    const query = try buildFilteredQuery(allocator, table_ident, filter_columns, sort_column_name, sort_desc);
     const query_z = try allocator.dupeZ(u8, query);
     defer allocator.free(query_z);
 
@@ -193,11 +212,23 @@ pub fn loadTable(allocator: std.mem.Allocator, db: *uboard.core.db.c.sqlite3, na
     var columns: std.array_list.AlignedManaged(DatamarkSourceColumn, null) = .init(allocator);
     var column: duckdb.idx_t = 0;
     while (column < column_count) : (column += 1) {
-        if (duckdb.duckdb_column_name(&result, column)) |column_name| {
-            try columns.append(.{ .name = try allocator.dupe(u8, std.mem.span(column_name)) });
-        } else {
-            try columns.append(.{ .name = try allocator.dupe(u8, "") });
-        }
+        const column_name = if (duckdb.duckdb_column_name(&result, column)) |ptr|
+            try allocator.dupe(u8, std.mem.span(ptr))
+        else
+            try allocator.dupe(u8, "");
+
+        const is_sorted = if (sort_column_name) |sc| std.mem.eql(u8, sc, column_name) else false;
+        const is_sorted_asc = is_sorted and !sort_desc;
+        const is_sorted_desc = is_sorted and sort_desc;
+        const next_dir = if (is_sorted_asc) "desc" else "asc";
+        const sort_url = try buildSortUrl(allocator, source_url_name, filter_columns, column_name, next_dir);
+
+        try columns.append(.{
+            .name = column_name,
+            .sort_url = sort_url,
+            .is_sorted_asc = is_sorted_asc,
+            .is_sorted_desc = is_sorted_desc,
+        });
     }
 
     const row_count = duckdb.duckdb_row_count(&result);
@@ -227,7 +258,7 @@ pub fn loadTable(allocator: std.mem.Allocator, db: *uboard.core.db.c.sqlite3, na
 
     return .{
         .name = try allocator.dupe(u8, name),
-        .url_name = try urlEncode(allocator, name),
+        .url_name = source_url_name,
         .has_error = false,
         .error_message = "",
         .columns = try columns.toOwnedSlice(),
@@ -482,6 +513,8 @@ fn buildFilteredQuery(
     alloc: std.mem.Allocator,
     table_ident: []const u8,
     columns: []const FilterColumn,
+    sort_column_name: ?[]const u8,
+    sort_desc: bool,
 ) ![]const u8 {
     const select_clause = try buildSelectClause(alloc, columns);
     defer alloc.free(select_clause);
@@ -499,11 +532,58 @@ fn buildFilteredQuery(
         first = false;
     }
 
+    const order_clause = if (sort_column_name) |sort_name| blk: {
+        const ident = try quoteIdent(alloc, sort_name);
+        defer alloc.free(ident);
+        break :blk try std.fmt.allocPrint(alloc, " ORDER BY {s} {s}", .{ ident, if (sort_desc) "DESC" else "ASC" });
+    } else try alloc.dupe(u8, "");
+    defer alloc.free(order_clause);
+
     if (where.items.len == 0) {
-        return try std.fmt.allocPrint(alloc, "SELECT {s} FROM {s} LIMIT {d}", .{ select_clause, table_ident, table_row_limit });
+        return try std.fmt.allocPrint(alloc, "SELECT {s} FROM {s}{s} LIMIT {d}", .{ select_clause, table_ident, order_clause, table_row_limit });
     }
 
-    return try std.fmt.allocPrint(alloc, "SELECT {s} FROM {s} WHERE {s} LIMIT {d}", .{ select_clause, table_ident, where.items, table_row_limit });
+    return try std.fmt.allocPrint(alloc, "SELECT {s} FROM {s} WHERE {s}{s} LIMIT {d}", .{ select_clause, table_ident, where.items, order_clause, table_row_limit });
+}
+
+fn buildSortUrl(
+    alloc: std.mem.Allocator,
+    source_url_name: []const u8,
+    columns: []const FilterColumn,
+    target_column_name: []const u8,
+    target_dir: []const u8,
+) ![]const u8 {
+    var out: std.array_list.AlignedManaged(u8, null) = .init(alloc);
+    try out.appendSlice("?name=");
+    try out.appendSlice(source_url_name);
+
+    for (columns) |col| {
+        if (col.is_shown) {
+            try out.print("&col{s}=1", .{col.index_str});
+        }
+        if (col.has_filter) {
+            const op_encoded = try urlEncode(alloc, col.op);
+            defer alloc.free(op_encoded);
+            try out.print("&f{s}_op={s}", .{ col.index_str, op_encoded });
+
+            if (col.v0.len > 0) {
+                const v0_encoded = try urlEncode(alloc, col.v0);
+                defer alloc.free(v0_encoded);
+                try out.print("&f{s}_v0={s}", .{ col.index_str, v0_encoded });
+            }
+            if (col.v1.len > 0) {
+                const v1_encoded = try urlEncode(alloc, col.v1);
+                defer alloc.free(v1_encoded);
+                try out.print("&f{s}_v1={s}", .{ col.index_str, v1_encoded });
+            }
+        }
+    }
+
+    const sort_encoded = try urlEncode(alloc, target_column_name);
+    defer alloc.free(sort_encoded);
+    try out.print("&sort={s}&dir={s}", .{ sort_encoded, target_dir });
+
+    return try out.toOwnedSlice();
 }
 
 fn buildFilterColumnViews(

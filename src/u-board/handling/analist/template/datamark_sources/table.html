@@ -217,7 +217,13 @@
       <thead>
         <tr>
           {{#columns}}
-          <th class="font-mono">{{name}}</th>
+          <th class="font-mono">
+            <button type="button" class="inline-flex items-center gap-1 hover:underline" hx-get="/u-board/analist/datamark-sources/table{{sort_url}}" hx-target="#main-content" hx-swap="innerHTML">
+              {{name}}
+              {{#is_sorted_asc}}<span aria-label="ordenado ascendente">▲</span>{{/is_sorted_asc}}
+              {{#is_sorted_desc}}<span aria-label="ordenado descendente">▼</span>{{/is_sorted_desc}}
+            </button>
+          </th>
           {{/columns}}
         </tr>
       </thead>
