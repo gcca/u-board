@@ -26,83 +26,81 @@
       hx-swap="innerHTML">
     <input type="hidden" name="name" value="{{name}}" />
 
-    <div class="collapse collapse-arrow rounded-lg bg-base-100 shadow">
-      <input type="checkbox" {{#has_active_filters}}checked{{/has_active_filters}} />
-      <div class="collapse-title min-h-0 py-4 font-semibold after:top-4">Filtros</div>
-      <div class="collapse-content">
-        <div class="mb-4">
-          <span class="text-sm font-medium">Columnas a filtrar</span>
-          <div class="dropdown mt-2">
-            <div tabindex="0" role="button" class="btn btn-sm btn-outline">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              Agregar columna
-            </div>
-            <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-              <input type="text" class="input input-bordered input-sm mb-2 w-full" placeholder="Buscar columna..." autocomplete="off" data-column-search />
-              <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0" data-column-options>
-                {{#filter_columns}}
-                <li data-column-option="{{index_str}}" data-column-name="{{name}}"{{#is_active}} class="hidden"{{/is_active}}>
-                  <button type="button" class="font-mono" data-add-filter="{{index_str}}">{{name}}</button>
-                </li>
-                {{/filter_columns}}
-                <li data-column-empty class="hidden px-3 py-2 text-sm opacity-60">Sin resultados</li>
-              </ul>
-            </div>
+    <div class="rounded-lg bg-base-100 p-4 shadow">
+      <div class="mb-4 font-semibold">Filtros</div>
+
+      <div class="mb-4">
+        <span class="text-sm font-medium">Columnas a filtrar</span>
+        <div class="dropdown mt-2">
+          <div tabindex="0" role="button" class="btn btn-sm btn-outline">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Agregar columna
+          </div>
+          <div tabindex="0" class="dropdown-content z-20 mt-1 w-72 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
+            <input type="text" class="input input-bordered input-sm mb-2 w-full" placeholder="Buscar columna..." autocomplete="off" data-column-search />
+            <ul class="menu menu-sm max-h-64 flex-nowrap overflow-y-auto p-0" data-column-options>
+              {{#filter_columns}}
+              <li data-column-option="{{index_str}}" data-column-name="{{name}}"{{#is_active}} class="hidden"{{/is_active}}>
+                <button type="button" class="font-mono" data-add-filter="{{index_str}}">{{name}}</button>
+              </li>
+              {{/filter_columns}}
+              <li data-column-empty class="hidden px-3 py-2 text-sm opacity-60">Sin resultados</li>
+            </ul>
           </div>
         </div>
+      </div>
 
-        <div class="grid gap-3" data-filter-rows>
-          {{#filter_columns}}
-          <div class="grid gap-2 rounded-lg p-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.5fr)_auto] md:items-center{{#is_active}} bg-base-200{{/is_active}}"
-              data-filter-row="{{index_str}}" {{^is_active}}style="display:none"{{/is_active}}>
-            <span class="text-sm font-medium font-mono">{{name}}</span>
-            <select name="f{{index_str}}_op" class="select select-bordered select-sm w-full" {{^is_active}}disabled{{/is_active}}>
-              {{#ops}}
-              <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
-              {{/ops}}
-            </select>
-            <div class="flex flex-wrap gap-2">
-              {{^is_boolean}}
-              <input name="f{{index_str}}_v0"
-                  class="input input-bordered input-sm min-w-0 flex-1"
-                  value="{{v0}}"
-                  placeholder="Valor"
-                  {{#is_number}}type="number" step="any"{{/is_number}}
-                  {{#is_date}}type="date"{{/is_date}}
-                  {{#is_datetime}}type="datetime-local"{{/is_datetime}}
-                  {{#is_text}}type="text"{{/is_text}}
-                  {{#is_fallback}}type="text"{{/is_fallback}}
-                  {{^is_active}}disabled{{/is_active}} />
-              {{#show_v1}}
-              <input name="f{{index_str}}_v1"
-                  class="input input-bordered input-sm min-w-0 flex-1"
-                  value="{{v1}}"
-                  placeholder="Hasta"
-                  {{#is_number}}type="number" step="any"{{/is_number}}
-                  {{#is_date}}type="date"{{/is_date}}
-                  {{#is_datetime}}type="datetime-local"{{/is_datetime}}
-                  {{^is_active}}disabled{{/is_active}} />
-              {{/show_v1}}
-              {{/is_boolean}}
-            </div>
-            <button type="button" class="btn btn-ghost btn-sm btn-square" data-remove-filter="{{index_str}}" aria-label="Quitar filtro {{name}}">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-              </svg>
-            </button>
+      <div class="grid gap-3" data-filter-rows>
+        {{#filter_columns}}
+        <div class="grid gap-2 rounded-lg p-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.5fr)_auto] md:items-center{{#is_active}} bg-base-200{{/is_active}}"
+            data-filter-row="{{index_str}}" {{^is_active}}style="display:none"{{/is_active}}>
+          <span class="text-sm font-medium font-mono">{{name}}</span>
+          <select name="f{{index_str}}_op" class="select select-bordered select-sm w-full" {{^is_active}}disabled{{/is_active}}>
+            {{#ops}}
+            <option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>
+            {{/ops}}
+          </select>
+          <div class="flex flex-wrap gap-2">
+            {{^is_boolean}}
+            <input name="f{{index_str}}_v0"
+                class="input input-bordered input-sm min-w-0 flex-1"
+                value="{{v0}}"
+                placeholder="Valor"
+                {{#is_number}}type="number" step="any"{{/is_number}}
+                {{#is_date}}type="date"{{/is_date}}
+                {{#is_datetime}}type="datetime-local"{{/is_datetime}}
+                {{#is_text}}type="text"{{/is_text}}
+                {{#is_fallback}}type="text"{{/is_fallback}}
+                {{^is_active}}disabled{{/is_active}} />
+            {{#show_v1}}
+            <input name="f{{index_str}}_v1"
+                class="input input-bordered input-sm min-w-0 flex-1"
+                value="{{v1}}"
+                placeholder="Hasta"
+                {{#is_number}}type="number" step="any"{{/is_number}}
+                {{#is_date}}type="date"{{/is_date}}
+                {{#is_datetime}}type="datetime-local"{{/is_datetime}}
+                {{^is_active}}disabled{{/is_active}} />
+            {{/show_v1}}
+            {{/is_boolean}}
           </div>
-          {{/filter_columns}}
+          <button type="button" class="btn btn-ghost btn-sm btn-square" data-remove-filter="{{index_str}}" aria-label="Quitar filtro {{name}}">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
+        {{/filter_columns}}
+      </div>
 
-        <div class="mt-4 flex flex-wrap gap-2">
-          <button type="submit" class="btn btn-primary btn-sm">Aplicar filtros</button>
-          <button type="button" class="btn btn-ghost btn-sm"
-              hx-get="/u-board/analist/datamark-sources/table?name={{url_name}}"
-              hx-target="#main-content"
-              hx-swap="innerHTML">Limpiar todo</button>
-        </div>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary btn-sm">Aplicar filtros</button>
+        <button type="button" class="btn btn-ghost btn-sm"
+            hx-get="/u-board/analist/datamark-sources/table?name={{url_name}}"
+            hx-target="#main-content"
+            hx-swap="innerHTML">Limpiar todo</button>
       </div>
     </div>
 
